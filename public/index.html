@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mummi Service Portal</title>
+  <meta name="description" content="Mummi Service Portal — every internal service your team needs, beautifully organized in one self-service hub.">
+  <meta name="theme-color" content="#edf3fb">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="preload" href="/assets/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/overlays.css">
+  <link rel="stylesheet" href="/css/responsive.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#services">Skip to services</a>
+
+  <div class="ambient" aria-hidden="true">
+    <span class="ambient-glow ambient-glow--blue"></span>
+    <span class="ambient-glow ambient-glow--amber"></span>
+    <span class="ambient-glow ambient-glow--aqua"></span>
+    <span class="ambient-dots"></span>
+  </div>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="Mummi Service Portal home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" focusable="false">
+            <path d="M7.5 23V13.8c0-1.6 1.9-2.4 3-1.2L16 18l5.5-5.4c1.1-1.2 3-.4 3 1.2V23" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="24.3" cy="8.1" r="2.8" fill="#ffb648"/>
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <span class="brand-name">Mummi</span>
+          <span class="brand-sub">Service Portal</span>
+        </span>
+      </a>
+
+      <div class="header-actions">
+        <div class="status-pill" id="portal-status" data-state="connecting" title="Connection to the local service catalog">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="portal-status-text">Connecting…</span>
+        </div>
+        <button class="btn-config" id="config-button" type="button" aria-pressed="false" disabled>
+          <span class="btn-config-icon" id="config-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <path d="M4 7h10M18 7h2M4 17h2M10 17h10"/>
+              <circle cx="16" cy="7" r="2.2"/>
+              <circle cx="8" cy="17" r="2.2"/>
+            </svg>
+          </span>
+          <span id="config-label">Configure</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <p class="hero-eyebrow">
+        <span class="eyebrow-spark" aria-hidden="true">
+          <svg viewBox="0 0 16 16" focusable="false"><path d="M8 1.5c.55 3.3 1.7 4.45 5 5-3.3.55-4.45 1.7-5 5-.55-3.3-1.7-4.45-5-5 3.3-.55 4.45-1.7 5-5z" fill="currentColor"/></svg>
+        </span>
+        IT self-service hub
+      </p>
+      <h1 id="hero-title">Mummi Service <span class="hero-title-accent">Portal</span></h1>
+      <p class="hero-sub">Every tool your team relies on, beautifully organized in one place. Pick a service and it opens in a new tab.</p>
+    </section>
+
+    <section class="workspace" id="services" aria-labelledby="services-heading">
+      <div class="section-bar" id="section-bar" data-mode="view">
+        <div class="section-title-group">
+          <h2 id="services-heading">Your services</h2>
+          <span class="count-badge" id="service-count" aria-live="polite">—</span>
+          <span class="edit-badge" id="edit-badge" hidden>
+            <span class="edit-badge-dot" aria-hidden="true"></span>
+            Edit mode
+          </span>
+        </div>
+
+        <div class="section-actions">
+          <p class="view-hint" id="view-hint">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M8 5H5.8A1.8 1.8 0 0 0 4 6.8v7.4A1.8 1.8 0 0 0 5.8 16h7.4a1.8 1.8 0 0 0 1.8-1.8V12"/>
+              <path d="M11 4h5v5M16 4l-7 7"/>
+            </svg>
+            Click a card to open it in a new tab
+          </p>
+          <div class="edit-actions" id="edit-actions" hidden>
+            <span class="edit-actions-hint">Click a card to edit it, or use the trash button to remove it.</span>
+            <button class="btn-add" id="add-service-button" type="button">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false">
+                <path d="M10 4.2v11.6M4.2 10h11.6"/>
+              </svg>
+              Add service
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="service-grid" id="service-grid" aria-busy="true">
+        <div class="service-card skeleton-card" aria-hidden="true">
+          <span class="skeleton skeleton-chip"></span>
+          <span class="skeleton skeleton-tile"></span>
+          <span class="skeleton skeleton-title"></span>
+          <span class="skeleton skeleton-line"></span>
+        </div>
+        <div class="service-card skeleton-card" aria-hidden="true">
+          <span class="skeleton skeleton-chip"></span>
+          <span class="skeleton skeleton-tile"></span>
+          <span class="skeleton skeleton-title"></span>
+          <span class="skeleton skeleton-line"></span>
+        </div>
+        <div class="service-card skeleton-card" aria-hidden="true">
+          <span class="skeleton skeleton-chip"></span>
+          <span class="skeleton skeleton-tile"></span>
+          <span class="skeleton skeleton-title"></span>
+          <span class="skeleton skeleton-line"></span>
+        </div>
+      </div>
+
+      <div class="empty-state" id="empty-state" hidden>
+        <div class="empty-art" aria-hidden="true">
+          <span class="empty-art-orbit"></span>
+          <span class="empty-art-tile">
+            <svg viewBox="0 0 48 48" fill="none" focusable="false">
+              <rect x="8" y="8" width="14" height="14" rx="4.5" fill="#dbe9ff"/>
+              <rect x="26" y="8" width="14" height="14" rx="4.5" fill="#2563eb"/>
+              <rect x="8" y="26" width="14" height="14" rx="4.5" fill="#ffb648"/>
+              <path d="M33 27v12M27 33h12" stroke="#2563eb" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+          </span>
+        </div>
+        <h3>Your portal is looking a little empty</h3>
+        <p>Add your first service and it will appear here, ready to open in a new tab.</p>
+        <button class="btn btn-primary" id="empty-add-button" type="button">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false">
+            <path d="M10 4.2v11.6M4.2 10h11.6"/>
+          </svg>
+          Add your first service
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p class="footer-brand">
+        <span class="footer-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" focusable="false">
+            <path d="M7.5 23V13.8c0-1.6 1.9-2.4 3-1.2L16 18l5.5-5.4c1.1-1.2 3-.4 3 1.2V23" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        Mummi Service Portal
+      </p>
+      <p class="footer-meta">
+        <span>Internal IT</span>
+        <span class="footer-dot" aria-hidden="true"></span>
+        <span class="footer-sql">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <ellipse cx="10" cy="5.2" rx="5.6" ry="2.4"/>
+            <path d="M4.4 5.2v4.6c0 1.3 2.5 2.4 5.6 2.4s5.6-1.1 5.6-2.4V5.2M4.4 9.8v4.6c0 1.3 2.5 2.4 5.6 2.4s5.6-1.1 5.6-2.4V9.8"/>
+          </svg>
+          Stored locally in SQLite
+        </span>
+      </p>
+    </div>
+  </footer>
+
+  <!-- Add / edit service dialog -->
+  <dialog class="modal service-modal" id="service-dialog" aria-labelledby="service-dialog-title" aria-describedby="service-dialog-desc" data-theme="azure">
+    <div class="modal-card">
+      <header class="modal-header">
+        <div class="modal-heading">
+          <span class="modal-icon" id="service-dialog-icon" aria-hidden="true"></span>
+          <div class="modal-heading-copy">
+            <p class="modal-eyebrow" id="service-dialog-eyebrow">New service</p>
+            <h2 class="modal-title" id="service-dialog-title">Add a service</h2>
+            <p class="modal-desc" id="service-dialog-desc">Give your card a name and the address it should open in a new tab.</p>
+          </div>
+        </div>
+        <button type="button" class="modal-close" id="service-dialog-close" aria-label="Close dialog">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true" focusable="false">
+            <path d="M5 5l10 10M15 5L5 15"/>
+          </svg>
+        </button>
+      </header>
+
+      <form id="service-form" novalidate>
+        <div class="modal-body">
+          <div class="field" id="field-name">
+            <label for="service-name">Display Name <span class="label-req">Required</span></label>
+            <div class="input-wrap">
+              <span class="input-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                  <path d="M4 6.2A1.7 1.7 0 0 1 5.7 4.5h3.1l1.5 1.8h4A1.7 1.7 0 0 1 16 8v5.8a1.7 1.7 0 0 1-1.7 1.7H5.7A1.7 1.7 0 0 1 4 13.8V6.2z"/>
+                </svg>
+              </span>
+              <input id="service-name" name="displayName" type="text" maxlength="48" autocomplete="off" placeholder="e.g. IT Help Desk" required aria-describedby="service-name-error">
+            </div>
+            <p class="field-error" id="service-name-error" role="alert" hidden></p>
+          </div>
+
+          <div class="field" id="field-address">
+            <label for="service-address">Address <span class="label-req">Required</span></label>
+            <div class="input-wrap">
+              <span class="input-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                  <path d="M8.6 11.4a3.4 3.4 0 0 0 4.8 0l2.2-2.2a3.4 3.4 0 1 0-4.8-4.8l-1 1"/>
+                  <path d="M11.4 8.6a3.4 3.4 0 0 0-4.8 0l-2.2 2.2a3.4 3.4 0 1 0 4.8 4.8l1-1"/>
+                </svg>
+              </span>
+              <input id="service-address" name="address" type="text" maxlength="500" autocomplete="off" spellcheck="false" placeholder="https://… or /services/help-desk" required aria-describedby="service-address-help service-address-error">
+            </div>
+            <p class="field-help" id="service-address-help">Use a full <code>https://</code> link or an internal path such as <code>/services/help-desk</code>.</p>
+            <p class="field-error" id="service-address-error" role="alert" hidden></p>
+          </div>
+
+          <div class="field appearance-field">
+            <div class="field-label-row">
+              <span class="field-label" id="appearance-label">Card appearance</span>
+              <span class="field-optional">Optional</span>
+            </div>
+            <div class="appearance-grid">
+              <div class="picker-group">
+                <span class="picker-caption" id="icon-picker-caption">Icon</span>
+                <div class="icon-picker" id="icon-picker" role="radiogroup" aria-labelledby="icon-picker-caption"></div>
+              </div>
+              <div class="picker-group">
+                <span class="picker-caption" id="theme-picker-caption">Accent</span>
+                <div class="theme-picker" id="theme-picker" role="radiogroup" aria-labelledby="theme-picker-caption"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-banner" id="service-form-error" role="alert" hidden></div>
+        </div>
+
+        <footer class="modal-footer">
+          <button type="button" class="btn btn-danger-ghost" id="service-delete-button" hidden>
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M4.5 6h11M8 3.8h4M6 6l.6 9.2A1.6 1.6 0 0 0 8.2 16.7h3.6a1.6 1.6 0 0 0 1.6-1.5L14 6M8.4 9v4.6M11.6 9v4.6"/>
+            </svg>
+            Delete service
+          </button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-secondary" id="service-cancel-button">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="service-submit-button">
+              <span class="btn-spinner" aria-hidden="true"></span>
+              <span class="btn-label" id="service-submit-label">Add service</span>
+            </button>
+          </div>
+        </footer>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Delete confirmation dialog -->
+  <dialog class="modal confirm-modal" id="delete-dialog" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-desc">
+    <div class="modal-card confirm-card">
+      <span class="confirm-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+          <path d="M5 7h14M9.5 4.2h5M7.2 7l.8 11.3a2 2 0 0 0 2 1.8h4a2 2 0 0 0 2-1.8L16.8 7M10.2 10.7v5.6M13.8 10.7v5.6"/>
+        </svg>
+      </span>
+      <p class="modal-eyebrow confirm-eyebrow">Remove service</p>
+      <h2 class="confirm-title" id="delete-dialog-title">Delete this service?</h2>
+      <p class="confirm-desc" id="delete-dialog-desc">You’re about to remove <strong id="delete-service-name">this service</strong> from your portal. This can’t be undone.</p>
+      <div class="confirm-error" id="delete-error" role="alert" hidden></div>
+      <div class="confirm-actions">
+        <button type="button" class="btn btn-secondary" id="delete-cancel-button">Keep service</button>
+        <button type="button" class="btn btn-danger" id="delete-confirm-button">
+          <span class="btn-spinner" aria-hidden="true"></span>
+          <span class="btn-label" id="delete-confirm-label">Delete service</span>
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="false"></div>
+
+  <noscript>
+    <div class="noscript-card">
+      <strong>JavaScript is needed for Mummi Service Portal.</strong>
+      <p>Enable JavaScript in your browser to load and manage your service cards.</p>
+    </div>
+  </noscript>
+</body>
+</html>

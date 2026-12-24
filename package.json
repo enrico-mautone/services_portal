@@ -1,0 +1,31 @@
+{
+  "name": "mummi-service-portal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mummi Service Portal — a polished IT self-service hub with a local SQLite backend.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test tests/api.test.js",
+    "test:e2e": "node tests/e2e.mjs",
+    "test:all": "npm test && npm run test:e2e"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "keywords": [
+    "it-service-portal",
+    "service-catalog",
+    "sqlite",
+    "express"
+  ],
+  "license": "UNLICENSED",
+  "dependencies": {
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}

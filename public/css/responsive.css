@@ -1,0 +1,543 @@
+/* Mummi Service Portal — responsive behavior and reduced motion */
+
+@media (max-width: 1180px) {
+  :root {
+    --gutter: 28px;
+  }
+}
+
+@media (max-width: 1120px) and (min-width: 601px) {
+  .service-card,
+  .add-card {
+    flex: 1 1 calc(50% - 12px);
+    max-width: 360px;
+  }
+}
+
+@media (max-width: 900px) {
+  .hero {
+    padding: 42px 24px 34px;
+  }
+
+  .service-grid {
+    gap: 20px;
+  }
+}
+
+@media (max-width: 720px) {
+  .status-pill {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --gutter: 18px;
+    --header-height: 76px;
+  }
+
+  .brand-mark {
+    width: 40px;
+    height: 40px;
+    border-radius: 14px;
+  }
+
+  .brand-mark svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .brand-name {
+    font-size: 18px;
+  }
+
+  .brand-sub {
+    font-size: 8.5px;
+    letter-spacing: 0.15em;
+  }
+
+  .btn-config {
+    height: 42px;
+    padding: 0 14px 0 12px;
+    font-size: 13.5px;
+    border-radius: 13px;
+  }
+
+  .hero {
+    padding: 32px 18px 28px;
+  }
+
+  .hero-eyebrow {
+    height: 31px;
+    padding: 0 12px 0 6px;
+    font-size: 9.5px;
+    letter-spacing: 0.14em;
+  }
+
+  .hero h1 {
+    margin-top: 18px;
+    font-size: clamp(2.3rem, 10.8vw, 3rem);
+    letter-spacing: -0.048em;
+  }
+
+  .hero-sub {
+    max-width: 460px;
+    margin-top: 15px;
+    font-size: 15px;
+    line-height: 1.58;
+  }
+
+  .section-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 0 2px;
+  }
+
+  .section-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .edit-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .edit-actions-hint {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .view-hint {
+    font-size: 12px;
+  }
+
+  .site-footer {
+    margin-top: 18px;
+    padding: 20px var(--gutter) 28px;
+  }
+
+  .footer-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 18px 2px 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Compact two-column card grid for phones
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 600px) {
+  .service-grid {
+    gap: 12px;
+  }
+
+  .service-card {
+    flex: 1 1 calc(50% - 6px);
+    max-width: none;
+    min-height: 202px;
+    padding: 38px 11px 18px;
+    border-radius: 22px;
+  }
+
+  .service-card.is-editing {
+    padding: 0;
+  }
+
+  .card-top {
+    top: 10px;
+    left: 12px;
+    right: 10px;
+  }
+
+  .card-index {
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+  }
+
+  .open-chip {
+    width: 30px;
+    height: 30px;
+  }
+
+  .open-chip svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .icon-tile {
+    width: 60px;
+    height: 60px;
+    border-radius: 19px;
+  }
+
+  .service-icon {
+    width: 38px;
+    height: 38px;
+  }
+
+  .card-title {
+    margin-top: 13px;
+    font-size: 15.5px;
+    line-height: 1.25;
+    letter-spacing: -0.022em;
+  }
+
+  .card-address {
+    margin-top: 4px;
+    gap: 3px;
+    font-size: 10.5px;
+  }
+
+  .card-address svg {
+    width: 10px;
+    height: 10px;
+  }
+
+  .card-edit-main {
+    padding: 42px 10px 18px;
+  }
+
+  .card-edit-main > .edit-chip {
+    top: 11px;
+    right: 11px;
+  }
+
+  .edit-chip {
+    height: 28px;
+    padding: 0 9px 0 8px;
+    gap: 4px;
+    font-size: 10px;
+  }
+
+  .edit-chip svg {
+    width: 11px;
+    height: 11px;
+  }
+
+  .card-delete {
+    top: 8px;
+    left: 8px;
+    width: 30px;
+    height: 30px;
+  }
+
+  .card-delete svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .card-edit-hint {
+    height: 23px;
+    margin-top: 9px;
+    padding: 0 8px 0 7px;
+    gap: 4px;
+    font-size: 10px;
+  }
+
+  .card-edit-hint svg {
+    width: 11px;
+    height: 11px;
+  }
+
+  .skeleton-card {
+    padding: 0 11px;
+  }
+
+  .skeleton-chip {
+    top: 10px;
+    right: 10px;
+    width: 30px;
+    height: 30px;
+  }
+
+  .skeleton-tile {
+    width: 60px;
+    height: 60px;
+    border-radius: 19px;
+    margin-bottom: 13px;
+  }
+
+  .skeleton-title {
+    width: 68%;
+    height: 12px;
+    margin-bottom: 9px;
+  }
+
+  .skeleton-line {
+    width: 82%;
+    height: 8px;
+  }
+
+  .add-card {
+    flex: 1 1 calc(50% - 6px);
+    max-width: none;
+    min-height: 202px;
+    padding: 18px 12px;
+    border-radius: 22px;
+  }
+
+  .add-card-plus {
+    width: 46px;
+    height: 46px;
+    margin-bottom: 11px;
+  }
+
+  .add-card-plus svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .add-card-title {
+    font-size: 14.5px;
+  }
+
+  .add-card-sub {
+    margin-top: 4px;
+    font-size: 11px;
+    line-height: 1.4;
+    max-width: 150px;
+  }
+
+  .empty-state,
+  .grid-error {
+    padding: 28px 20px 30px;
+    border-radius: 24px;
+  }
+
+  .empty-art {
+    width: 98px;
+    height: 98px;
+    margin-bottom: 18px;
+  }
+
+  .empty-art-tile {
+    width: 66px;
+    height: 66px;
+    border-radius: 21px;
+  }
+
+  .empty-art-tile svg {
+    width: 40px;
+    height: 40px;
+  }
+
+  .empty-state h3,
+  .grid-error h3 {
+    font-size: 19px;
+  }
+
+  .empty-state p,
+  .grid-error p {
+    font-size: 13.5px;
+    margin-bottom: 18px;
+  }
+
+  /* dialogs */
+  .modal {
+    width: calc(100vw - 24px);
+  }
+
+  .modal-card {
+    border-radius: 24px;
+    max-height: calc(100dvh - 20px);
+  }
+
+  .modal-header {
+    gap: 10px;
+    padding: 22px 16px 14px 20px;
+  }
+
+  .modal-heading {
+    gap: 11px;
+  }
+
+  .modal-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 15px;
+  }
+
+  .modal-icon .service-icon {
+    width: 31px;
+    height: 31px;
+  }
+
+  .modal-title {
+    font-size: 21px;
+  }
+
+  .modal-desc {
+    font-size: 13px;
+    margin-top: 5px;
+  }
+
+  .modal-close {
+    width: 36px;
+    height: 36px;
+  }
+
+  .modal-body {
+    padding: 4px 20px 18px;
+    gap: 14px;
+  }
+
+  .appearance-grid {
+    flex-direction: column;
+    gap: 13px;
+    padding: 13px 12px 14px;
+  }
+
+  .picker-group {
+    width: 100%;
+  }
+
+  .icon-picker {
+    grid-template-columns: repeat(5, 42px);
+    gap: 8px;
+  }
+
+  .icon-option {
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+  }
+
+  .icon-option .service-icon {
+    width: 27px;
+    height: 27px;
+  }
+
+  .theme-picker {
+    gap: 11px;
+    padding: 2px 2px 2px 2px;
+  }
+
+  .theme-option {
+    width: 36px;
+    height: 36px;
+  }
+
+  .theme-dot {
+    width: 28px;
+    height: 28px;
+  }
+
+  .modal-footer {
+    padding: 13px 18px 15px 20px;
+  }
+
+  /* toasts */
+  .toast-region {
+    right: 16px;
+    left: 16px;
+    bottom: 16px;
+    max-width: none;
+    align-items: stretch;
+  }
+
+  .toast {
+    width: 100%;
+  }
+}
+
+@media (max-width: 520px) {
+  .edit-actions-hint {
+    display: none;
+  }
+
+  .edit-actions {
+    justify-content: stretch;
+  }
+
+  .btn-add {
+    width: 100%;
+    height: 46px;
+  }
+
+  /* Footer actions stack into two comfortable rows */
+  .modal-footer {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .modal-footer > .btn-danger-ghost {
+    order: 2;
+    width: 100%;
+    margin-left: 0;
+    justify-content: center;
+  }
+
+  .modal-footer-right {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .modal-footer-right .btn {
+    flex: 1;
+    padding: 0 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .confirm-card {
+    padding: 26px 22px 22px;
+  }
+
+  .confirm-title {
+    font-size: 22px;
+  }
+
+  .confirm-actions {
+    flex-direction: column-reverse;
+  }
+
+  .confirm-actions .btn {
+    flex: none;
+    width: 100%;
+  }
+}
+
+@media (max-width: 359px) {
+  .service-card,
+  .add-card {
+    flex-basis: 100%;
+    max-width: 300px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .brand-sub {
+    display: none;
+  }
+
+  .btn-config {
+    padding: 0 12px 0 10px;
+  }
+}
+
+/* Respect users who prefer less motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .ambient-glow,
+  .empty-art-orbit {
+    animation: none !important;
+  }
+
+  .service-card {
+    opacity: 1 !important;
+  }
+}

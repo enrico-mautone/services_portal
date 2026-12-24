@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Service · Mummi Service Portal</title>
+  <meta name="description" content="A Mummi Service Portal destination page.">
+  <meta name="theme-color" content="#edf3fb">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="preload" href="/assets/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/service.css">
+  <script type="module" src="/js/service.js"></script>
+</head>
+<body class="service-page" data-theme="azure">
+  <a class="skip-link" href="#service-root">Skip to service details</a>
+  <div class="svc-bg" aria-hidden="true"></div>
+
+  <header class="svc-header">
+    <div class="svc-header-inner">
+      <a class="brand" href="/" aria-label="Mummi Service Portal home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" focusable="false">
+            <path d="M7.5 23V13.8c0-1.6 1.9-2.4 3-1.2L16 18l5.5-5.4c1.1-1.2 3-.4 3 1.2V23" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="24.3" cy="8.1" r="2.8" fill="#ffb648"/>
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <span class="brand-name">Mummi</span>
+          <span class="brand-sub">Service Portal</span>
+        </span>
+      </a>
+
+      <a class="svc-back" href="/">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M11.5 4.5L6 10l5.5 5.5M6.4 10H16"/>
+        </svg>
+        Back to portal
+      </a>
+    </div>
+  </header>
+
+  <main id="service-root" class="svc-main" tabindex="-1" aria-live="polite">
+    <div class="svc-loading" role="status">
+      <span class="svc-loading-spinner" aria-hidden="true"></span>
+      <span>Opening your service…</span>
+    </div>
+  </main>
+
+  <footer class="svc-footer">
+    <div class="svc-footer-inner">
+      <p class="svc-footer-brand">
+        <span class="svc-footer-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" focusable="false">
+            <path d="M7.5 23V13.8c0-1.6 1.9-2.4 3-1.2L16 18l5.5-5.4c1.1-1.2 3-.4 3 1.2V23" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        Mummi Service Portal
+      </p>
+      <p>Internal IT · Opens from your service hub in a new tab</p>
+    </div>
+  </footer>
+
+  <noscript>
+    <div class="svc-noscript">
+      <strong>JavaScript is needed to open this service page.</strong>
+      <p><a href="/">Return to the Mummi Service Portal</a></p>
+    </div>
+  </noscript>
+</body>
+</html>
