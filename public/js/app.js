@@ -37,7 +37,9 @@ const UI = {
   sliders:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>',
   retry:
-    '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15.8 10a5.8 5.8 0 1 1-1.7-4.1"/><path d="M15.8 3.6v3.6h-3.6"/></svg>'
+    '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15.8 10a5.8 5.8 0 1 1-1.7-4.1"/><path d="M15.8 3.6v3.6h-3.6"/></svg>',
+  grip:
+    '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="7" cy="5" r="1.5"/><circle cx="13" cy="5" r="1.5"/><circle cx="7" cy="10" r="1.5"/><circle cx="13" cy="10" r="1.5"/><circle cx="7" cy="15" r="1.5"/><circle cx="13" cy="15" r="1.5"/></svg>'
 };
 
 const ERROR_ART = `
@@ -100,7 +102,8 @@ const dom = {
   deleteConfirmButton: $('delete-confirm-button'),
   deleteConfirmLabel: $('delete-confirm-label'),
 
-  toastRegion: $('toast-region')
+  toastRegion: $('toast-region'),
+  reorderStatus: $('reorder-status')
 };
 
 const initialSkeletonMarkup = dom.grid.innerHTML;
@@ -122,6 +125,21 @@ const dialogState = {
 
 let pendingDelete = null;
 let deleteSubmitting = false;
+
+const dragState = {
+  pointerId: null,
+  sourceId: null,
+  handle: null,
+  card: null,
+  startX: 0,
+  startY: 0,
+  active: false,
+  ghost: null,
+  insertAt: null,
+  targetCard: null,
+  after: false
+};
+let reorderPending = false;
 
 const closeTimers = new WeakMap();
 const closeCallbacks = new WeakMap();
@@ -352,8 +370,15 @@ function createServiceCard(service, index, { initial = false, highlight = null }
   editHint.setAttribute('aria-hidden', 'true');
   setStaticHtml(editHint, `${UI.pencil}<span>Click to edit</span>`);
 
+  const dragButton = node('button', 'card-drag');
+  dragButton.type = 'button';
+  dragButton.dataset.id = service.id;
+  dragButton.setAttribute('aria-label', `Reorder ${title}. Drag, or use arrow keys to move this card.`);
+  dragButton.title = 'Drag to reorder (arrow keys also work)';
+  setStaticHtml(dragButton, UI.grip);
+
   editButton.append(editChip, tile, heading, address, editHint);
-  card.append(deleteButton, editButton);
+  card.append(deleteButton, dragButton, editButton);
   return card;
 }
 
@@ -817,6 +842,235 @@ async function handleDeleteConfirm() {
   }
 }
 
+/* -------------------------------- Reordering -------------------------------- */
+
+function clearDropIndicators() {
+  for (const card of dom.grid.querySelectorAll('.service-card')) {
+    card.classList.remove('drop-before', 'drop-after');
+  }
+}
+
+function findDropPosition(x, y, sourceId) {
+  const others = Array.from(dom.grid.querySelectorAll(':scope > .service-card')).filter(
+    (card) => card.dataset.id !== sourceId
+  );
+  if (others.length === 0) return null;
+
+  let nearest = null;
+  let bestDistance = Infinity;
+  for (const card of others) {
+    const rect = card.getBoundingClientRect();
+    const dx = Math.max(rect.left - x, 0, x - rect.right);
+    const dy = Math.max(rect.top - y, 0, y - rect.bottom);
+    const distance = Math.hypot(dx, dy);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      nearest = { card, rect };
+    }
+  }
+  if (!nearest) return null;
+
+  const { card, rect } = nearest;
+  const after = y > rect.bottom ? true : y < rect.top ? false : x >= rect.left + rect.width / 2;
+  const from = services.findIndex((service) => service.id === sourceId);
+  const targetIndex = services.findIndex((service) => service.id === card.dataset.id);
+  if (from === -1 || targetIndex === -1) return null;
+
+  let insertAt = targetIndex + (after ? 1 : 0);
+  if (from < insertAt) insertAt -= 1;
+  return { card, after, insertAt };
+}
+
+function announceReorder(service, index) {
+  if (dom.reorderStatus) {
+    dom.reorderStatus.textContent = `Moved ${service.displayName} to position ${index + 1} of ${services.length}.`;
+  }
+}
+
+async function commitReorder(insertAt, id, { focus = false } = {}) {
+  if (reorderPending || insertAt === null) return;
+  const from = services.findIndex((service) => service.id === id);
+  if (from === -1 || insertAt < 0 || insertAt >= services.length || insertAt === from) return;
+
+  const previous = services;
+  const next = [...services];
+  const [moved] = next.splice(from, 1);
+  next.splice(insertAt, 0, moved);
+
+  services = next;
+  reorderPending = true;
+  dom.grid.classList.add('is-reordering');
+  renderGrid();
+  announceReorder(moved, insertAt);
+
+  try {
+    await api.reorderServices(services.map((service) => service.id));
+  } catch (error) {
+    services = previous;
+    renderGrid();
+    showToast(
+      (error instanceof ApiError && error.message) || 'We couldn’t save the new card order. Please try again.',
+      'error'
+    );
+  } finally {
+    reorderPending = false;
+    dom.grid.classList.remove('is-reordering');
+    if (focus) {
+      const handle = Array.from(dom.grid.querySelectorAll('.card-drag')).find((node) => node.dataset.id === id);
+      if (handle) handle.focus();
+    }
+  }
+}
+
+function cleanupDragListeners() {
+  const handle = dragState.handle;
+  if (!handle) return;
+  handle.removeEventListener('pointermove', handlePointerMove);
+  handle.removeEventListener('pointerup', handlePointerUp);
+  handle.removeEventListener('pointercancel', handlePointerCancel);
+  window.removeEventListener('keydown', handleDragEscape, true);
+  if (dragState.pointerId !== null && handle.hasPointerCapture?.(dragState.pointerId)) {
+    try {
+      handle.releasePointerCapture(dragState.pointerId);
+    } catch {
+      // Capture may already have been released by the browser.
+    }
+  }
+}
+
+function activateDrag() {
+  dragState.active = true;
+  const rect = dragState.card.getBoundingClientRect();
+  const ghost = dragState.card.cloneNode(true);
+  ghost.classList.add('drag-ghost');
+  ghost.classList.remove('is-dragging', 'is-new', 'is-updated', 'is-entering');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.querySelectorAll('button').forEach((button) => {
+    button.tabIndex = -1;
+  });
+  ghost.style.width = `${rect.width}px`;
+  ghost.style.height = `${rect.height}px`;
+  ghost.style.left = `${rect.left}px`;
+  ghost.style.top = `${rect.top}px`;
+  document.body.append(ghost);
+
+  dragState.ghost = ghost;
+  dragState.card.classList.add('is-dragging');
+  document.body.classList.add('is-reordering-cards');
+}
+
+function handlePointerMove(event) {
+  if (event.pointerId !== dragState.pointerId) return;
+  const dx = event.clientX - dragState.startX;
+  const dy = event.clientY - dragState.startY;
+  if (!dragState.active) {
+    if (Math.hypot(dx, dy) < 6) return;
+    activateDrag();
+  }
+
+  dragState.ghost.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.03)`;
+  clearDropIndicators();
+  const drop = findDropPosition(event.clientX, event.clientY, dragState.sourceId);
+  if (drop) {
+    dragState.insertAt = drop.insertAt;
+    dragState.targetCard = drop.card;
+    dragState.after = drop.after;
+    drop.card.classList.add(drop.after ? 'drop-after' : 'drop-before');
+  } else {
+    dragState.insertAt = null;
+    dragState.targetCard = null;
+    dragState.after = false;
+  }
+}
+
+function handlePointerUp(event) {
+  if (event.pointerId !== dragState.pointerId) return;
+  finishDrag(false);
+}
+
+function handlePointerCancel(event) {
+  if (event.pointerId !== dragState.pointerId) return;
+  finishDrag(true);
+}
+
+function handleDragEscape(event) {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  event.stopPropagation();
+  finishDrag(true);
+}
+
+function finishDrag(cancelled) {
+  const { insertAt, sourceId, active, ghost, card } = dragState;
+  cleanupDragListeners();
+  clearDropIndicators();
+  if (ghost) ghost.remove();
+  if (card) card.classList.remove('is-dragging');
+  document.body.classList.remove('is-reordering-cards');
+
+  dragState.pointerId = null;
+  dragState.sourceId = null;
+  dragState.handle = null;
+  dragState.card = null;
+  dragState.active = false;
+  dragState.ghost = null;
+  dragState.insertAt = null;
+  dragState.targetCard = null;
+  dragState.after = false;
+
+  if (!cancelled && active && insertAt !== null) commitReorder(insertAt, sourceId);
+}
+
+function startPointerDrag(event) {
+  const handle = event.target.closest('.card-drag');
+  if (!handle || !dom.grid.contains(handle)) return;
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+  if (reorderPending || dragState.pointerId !== null || !loaded || !editMode) return;
+
+  const card = handle.closest('.service-card');
+  if (!card) return;
+
+  dragState.pointerId = event.pointerId;
+  dragState.sourceId = card.dataset.id;
+  dragState.handle = handle;
+  dragState.card = card;
+  dragState.startX = event.clientX;
+  dragState.startY = event.clientY;
+  dragState.active = false;
+  dragState.ghost = null;
+  dragState.insertAt = null;
+  dragState.targetCard = null;
+  dragState.after = false;
+
+  handle.addEventListener('pointermove', handlePointerMove);
+  handle.addEventListener('pointerup', handlePointerUp);
+  handle.addEventListener('pointercancel', handlePointerCancel);
+  window.addEventListener('keydown', handleDragEscape, true);
+  try {
+    handle.setPointerCapture(event.pointerId);
+  } catch {
+    // Pointer capture is an enhancement; dragging still works without it.
+  }
+}
+
+function handleDragKeydown(event) {
+  const handle = event.target.closest('.card-drag');
+  if (!handle || !dom.grid.contains(handle)) return;
+  const id = handle.dataset.id;
+  const from = services.findIndex((service) => service.id === id);
+  if (from === -1 || reorderPending) return;
+
+  let insertAt = null;
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') insertAt = from - 1;
+  else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') insertAt = from + 1;
+  else if (event.key === 'Home') insertAt = 0;
+  else if (event.key === 'End') insertAt = services.length - 1;
+  if (insertAt === null || insertAt < 0 || insertAt >= services.length) return;
+
+  event.preventDefault();
+  commitReorder(insertAt, id, { focus: true });
+}
+
 /* ---------------------------------- Toasts --------------------------------- */
 
 function showToast(message, tone = 'success') {
@@ -865,6 +1119,9 @@ function bindEvents() {
 
   dom.addButton.addEventListener('click', startCreateService);
   dom.emptyAddButton.addEventListener('click', startCreateService);
+
+  dom.grid.addEventListener('pointerdown', startPointerDrag);
+  dom.grid.addEventListener('keydown', handleDragKeydown);
 
   dom.grid.addEventListener('click', (event) => {
     const trigger = event.target.closest('[data-action]');

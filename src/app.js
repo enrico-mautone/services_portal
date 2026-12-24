@@ -3,8 +3,8 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { createStore, ServiceConflictError } from './store.js';
-import { validateServiceInput } from './validation.js';
+import { createStore, ReorderError, ServiceConflictError } from './store.js';
+import { validateReorderInput, validateServiceInput } from './validation.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
@@ -86,6 +86,22 @@ export function createApp({ dbPath = process.env.MUMMI_DB_PATH || DEFAULT_DB_PAT
   app.get('/api/services', (req, res) => {
     const services = store.listServices();
     res.json({ services, count: services.length });
+  });
+
+  app.put('/api/services/order', (req, res) => {
+    const result = validateReorderInput(req.body, store.listServiceIds());
+    if (!result.ok) {
+      return fail(res, 422, 'VALIDATION_ERROR', 'Please check the requested order.', result.errors);
+    }
+    try {
+      const services = store.reorderServices(result.value);
+      return res.json({ services, count: services.length });
+    } catch (error) {
+      if (error instanceof ReorderError) {
+        return fail(res, 409, 'ORDER_CONFLICT', 'The catalog changed while you were reordering. Refresh and try again.');
+      }
+      throw error;
+    }
   });
 
   app.get('/api/services/:id', (req, res) => {

@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
 import { createApp } from '../src/app.js';
 
 const DEMO_SERVICES = [
@@ -384,6 +385,75 @@ test('DELETE removes a service permanently and 404s afterwards', async () => {
   });
 });
 
+test('PUT /api/services/order persists a full reorder and rejects invalid orders', async () => {
+  await withApp(async ({ base }) => {
+    const initial = (await request(base, '/api/services')).json.services;
+    assert.deepEqual(initial.map((service) => service.position), [0, 1, 2]);
+
+    const reordered = ['svc-network-systems', 'svc-help-desk', 'svc-password-access'];
+    const response = await request(base, '/api/services/order', { method: 'PUT', body: { order: reordered } });
+    assert.equal(response.status, 200);
+    assert.equal(response.json.count, 3);
+    assert.deepEqual(response.json.services.map((service) => service.id), reordered);
+    assert.deepEqual(response.json.services.map((service) => service.position), [0, 1, 2]);
+
+    const listed = (await request(base, '/api/services')).json.services;
+    assert.deepEqual(listed.map((service) => service.id), reordered);
+    assert.equal(listed[0].displayName, 'Network & Systems');
+    assert.equal(listed[0].createdAt, initial[2].createdAt, 'reordering preserves createdAt');
+    assert.equal(listed[0].updatedAt, initial[2].updatedAt, 'reordering preserves updatedAt');
+
+    const badCases = [
+      { body: {}, fields: ['order'] },
+      { body: { order: 'svc-help-desk' }, fields: ['order'] },
+      { body: { order: [1, 2, 3] }, fields: ['order'] },
+      { body: { order: ['svc-help-desk', 'svc-password-access'] }, fields: ['order'] },
+      { body: { order: ['svc-help-desk', 'svc-help-desk', 'svc-password-access'] }, fields: ['order'] },
+      { body: { order: ['svc-help-desk', 'svc-password-access', 'unknown-id'] }, fields: ['order'] },
+      { body: [], fields: ['_form'] }
+    ];
+    for (const { body, fields } of badCases) {
+      const invalid = await request(base, '/api/services/order', { method: 'PUT', body });
+      assert.equal(invalid.status, 422, `expected 422 for ${JSON.stringify(body)}`);
+      assert.equal(invalid.json.error.code, 'VALIDATION_ERROR');
+      assert.deepEqual(Object.keys(invalid.json.error.fields), fields);
+    }
+
+    const unchanged = (await request(base, '/api/services')).json.services;
+    assert.deepEqual(unchanged.map((service) => service.id), reordered, 'invalid orders leave the catalog intact');
+  });
+});
+
+test('service order survives a store restart and a new service appends at the end', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'mummi-order-'));
+  const dbPath = path.join(dir, 'catalog.db');
+  let ctx = null;
+
+  try {
+    ctx = await startTestApp({ dbPath });
+    const desired = ['svc-password-access', 'svc-network-systems', 'svc-help-desk'];
+    const ordered = await request(ctx.base, '/api/services/order', { method: 'PUT', body: { order: desired } });
+    assert.equal(ordered.status, 200);
+
+    const created = await request(ctx.base, '/api/services', {
+      method: 'POST',
+      body: { displayName: 'Fresh App', address: '/services/fresh-app' }
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.json.service.position, 3);
+    await ctx.close();
+    ctx = null;
+
+    ctx = await startTestApp({ dbPath });
+    const reloaded = (await request(ctx.base, '/api/services')).json.services;
+    assert.deepEqual(reloaded.map((service) => service.id), [...desired, created.json.service.id]);
+    assert.deepEqual(reloaded.map((service) => service.position), [0, 1, 2, 3]);
+  } finally {
+    if (ctx) await ctx.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('unknown API endpoints return a JSON 404', async () => {
   await withApp(async ({ base }) => {
     const unknown = await request(base, '/api/does-not-exist');
@@ -450,6 +520,48 @@ test('changes persist across store restarts and deleting every service does not 
     assert.equal(all.json.services[1].theme, 'amber');
     const first = await request(ctx.base, serviceRoute(createdId));
     assert.equal(first.status, 404, 'deleted service stays deleted after restart');
+  } finally {
+    if (ctx) await ctx.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a legacy database without a position column is upgraded automatically', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'mummi-legacy-'));
+  const dbPath = path.join(dir, 'catalog.db');
+  const now = new Date().toISOString();
+  const legacy = new DatabaseSync(dbPath);
+  legacy.exec(`
+    CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE services (
+      id TEXT PRIMARY KEY,
+      display_name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+      address TEXT NOT NULL,
+      icon TEXT NOT NULL,
+      theme TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    INSERT INTO meta (key, value) VALUES ('seeded', '${now}');
+    INSERT INTO services (id, display_name, address, icon, theme, created_at, updated_at)
+      VALUES ('one', 'First', '/services/first', 'layers', 'azure', '${now}', '${now}'),
+             ('two', 'Second', '/services/second', 'cloud', 'amber', '${now}', '${now}');
+  `);
+  legacy.close();
+
+  let ctx = null;
+  try {
+    ctx = await startTestApp({ dbPath });
+    const listed = (await request(ctx.base, '/api/services')).json.services;
+    assert.deepEqual(listed.map((service) => service.id), ['one', 'two']);
+    assert.deepEqual(listed.map((service) => service.position), [0, 0]);
+
+    const reordered = await request(ctx.base, '/api/services/order', {
+      method: 'PUT',
+      body: { order: ['two', 'one'] }
+    });
+    assert.equal(reordered.status, 200);
+    assert.deepEqual(reordered.json.services.map((service) => service.id), ['two', 'one']);
   } finally {
     if (ctx) await ctx.close();
     rmSync(dir, { recursive: true, force: true });

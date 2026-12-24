@@ -74,5 +74,10 @@ export const api = {
 
   async deleteService(id) {
     await request(`/api/services/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  async reorderServices(order) {
+    const payload = await request('/api/services/order', { method: 'PUT', body: { order } });
+    return Array.isArray(payload && payload.services) ? payload.services : [];
   }
 };

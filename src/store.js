@@ -13,7 +13,14 @@ export class ServiceConflictError extends Error {
   }
 }
 
-const SCHEMA = `
+export class ReorderError extends Error {
+  constructor(message = 'The requested order does not match the current catalog.') {
+    super(message);
+    this.name = 'ReorderError';
+  }
+}
+
+const TABLES = `
   CREATE TABLE IF NOT EXISTS meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -29,9 +36,6 @@ const SCHEMA = `
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
-
-  CREATE INDEX IF NOT EXISTS idx_services_position
-    ON services (position, created_at, id);
 `;
 
 const SERVICE_COLUMNS = `
@@ -40,6 +44,7 @@ const SERVICE_COLUMNS = `
   address,
   icon,
   theme,
+  position,
   created_at AS "createdAt",
   updated_at AS "updatedAt"
 `;
@@ -52,6 +57,7 @@ function mapRow(row) {
     address: row.address,
     icon: row.icon,
     theme: row.theme,
+    position: row.position,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt
   };
@@ -83,13 +89,22 @@ export function createStore({ dbPath = ':memory:', seed = true } = {}) {
       // WAL is an optimization; the store works fine without it.
     }
   }
-  db.exec(SCHEMA);
+  db.exec(TABLES);
+
+  // Databases created before card ordering existed get the column added in place.
+  const serviceColumns = db.prepare('PRAGMA table_info(services)').all();
+  if (!serviceColumns.some((column) => column.name === 'position')) {
+    db.exec('ALTER TABLE services ADD COLUMN position INTEGER NOT NULL DEFAULT 0;');
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_services_position ON services (position, created_at, id);');
 
   const statements = {
     list: db.prepare(`SELECT ${SERVICE_COLUMNS} FROM services ORDER BY position ASC, created_at ASC, id ASC`),
     byId: db.prepare(`SELECT ${SERVICE_COLUMNS} FROM services WHERE id = ?`),
+    ids: db.prepare('SELECT id FROM services'),
     count: db.prepare('SELECT COUNT(*) AS count FROM services'),
     nextPosition: db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM services'),
+    setPosition: db.prepare('UPDATE services SET position = ? WHERE id = ?'),
     insert: db.prepare(`
       INSERT INTO services (id, display_name, address, icon, theme, position, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -200,6 +215,39 @@ export function createStore({ dbPath = ':memory:', seed = true } = {}) {
     return Number(result.changes) > 0;
   }
 
+  function listServiceIds() {
+    return statements.ids.all().map((row) => row.id);
+  }
+
+  function reorderServices(orderedIds) {
+    if (!Array.isArray(orderedIds)) throw new ReorderError();
+
+    const currentIds = listServiceIds();
+    if (orderedIds.length !== currentIds.length) throw new ReorderError();
+
+    const knownIds = new Set(currentIds);
+    const seenIds = new Set();
+    for (const id of orderedIds) {
+      if (typeof id !== 'string' || !knownIds.has(id) || seenIds.has(id)) throw new ReorderError();
+      seenIds.add(id);
+    }
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const freshIds = listServiceIds();
+      if (freshIds.length !== orderedIds.length || freshIds.some((id) => !seenIds.has(id))) {
+        throw new ReorderError();
+      }
+      orderedIds.forEach((id, index) => statements.setPosition.run(index, id));
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+
+    return listServices();
+  }
+
   function close() {
     if (closed) return;
     closed = true;
@@ -209,11 +257,13 @@ export function createStore({ dbPath = ':memory:', seed = true } = {}) {
   return {
     dbPath,
     listServices,
+    listServiceIds,
     getService,
     countServices,
     createService,
     updateService,
     deleteService,
+    reorderServices,
     close
   };
 }

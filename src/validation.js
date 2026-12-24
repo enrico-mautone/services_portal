@@ -130,3 +130,22 @@ export function validateServiceInput(input, { existing = null, requireCore = tru
   const ok = Object.keys(errors).length === 0;
   return { ok, value: ok ? value : null, errors };
 }
+
+/** Validate a full list of service IDs for PUT /api/services/order. */
+export function validateReorderInput(input, existingIds) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return { ok: false, value: null, errors: { _form: 'Send the service order as a JSON object.' } };
+  }
+
+  const order = input.order;
+  if (!Array.isArray(order) || !order.every((id) => typeof id === 'string' && id.length > 0)) {
+    return { ok: false, value: null, errors: { order: 'Send an array of service IDs.' } };
+  }
+
+  const known = new Set(existingIds);
+  if (order.length !== known.size || new Set(order).size !== order.length || order.some((id) => !known.has(id))) {
+    return { ok: false, value: null, errors: { order: 'The order must include every service exactly once.' } };
+  }
+
+  return { ok: true, value: order, errors: {} };
+}

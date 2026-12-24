@@ -231,6 +231,18 @@
     height: 15px;
   }
 
+  .card-drag {
+    top: 8px;
+    left: 44px;
+    width: 30px;
+    height: 30px;
+  }
+
+  .card-drag svg {
+    width: 15px;
+    height: 15px;
+  }
+
   .card-edit-hint {
     height: 23px;
     margin-top: 9px;
@@ -397,8 +409,11 @@
   }
 
   .icon-picker {
-    grid-template-columns: repeat(5, 42px);
+    grid-template-columns: repeat(6, 42px);
     gap: 8px;
+    max-height: 236px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .icon-option {
@@ -503,6 +518,10 @@
 }
 
 @media (max-width: 359px) {
+  .icon-picker {
+    grid-template-columns: repeat(5, 42px);
+  }
+
   .service-card,
   .add-card {
     flex-basis: 100%;

@@ -91,7 +91,7 @@
             Click a card to open it in a new tab
           </p>
           <div class="edit-actions" id="edit-actions" hidden>
-            <span class="edit-actions-hint">Click a card to edit it, or use the trash button to remove it.</span>
+            <span class="edit-actions-hint">Click a card to edit it, drag the grip to reorder it, or use the trash button to remove it.</span>
             <button class="btn-add" id="add-service-button" type="button">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false">
                 <path d="M10 4.2v11.6M4.2 10h11.6"/>
@@ -282,6 +282,7 @@
   </dialog>
 
   <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="false"></div>
+  <p class="sr-only" id="reorder-status" role="status" aria-live="polite"></p>
 
   <noscript>
     <div class="noscript-card">

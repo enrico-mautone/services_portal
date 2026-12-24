@@ -2,8 +2,8 @@
 
 A polished, responsive IT self-service dashboard for **Mummi Service Portal**. Every internal service
 lives on a clean card; click one and it opens in a new tab. A built-in edit mode lets anyone manage
-the catalog (add, edit, delete, pick an icon and accent) with every change saved to a local SQLite
-database.
+the catalog (add, edit, delete, drag to reorder, pick an icon and accent) with every change saved
+to a local SQLite database.
 
 Built with zero frontend build steps: hand-written HTML, CSS and ES modules, bundled local fonts
 (Inter + Plus Jakarta Sans) and inline SVG artwork. The only runtime dependency is Express 5;
@@ -48,12 +48,18 @@ demo paths get rich offline pages, other internal paths get a friendly fallback 
 - **View mode** — the dashboard renders each service as a real link (`target="_blank"`,
   `rel="noopener noreferrer"`). Clicking a card opens its destination in a new tab.
 - **Configure button** — toggles edit mode. In edit mode cards become editable tiles with an
-  **Edit** action (or click the tile) and a **trash** button, plus an **Add service** tile/button.
+  **Edit** action (or click the tile), a **trash** button and a **drag grip** for reordering, plus
+  an **Add service** tile/button.
+- **Drag to reorder** (press Escape to cancel a drag) — in edit mode, drag a card's grip to drop it before or after another card (with a
+  drop indicator and floating ghost), or focus the grip and use arrow keys / Home / End. The full
+  order is saved to SQLite immediately and restored on reload; a failed save rolls the cards back
+  with an error toast.
 - **Add / edit dialog** — validates Display Name and Address inline as you type (and again on the
   server), mirrors server normalization (whitespace collapse, bare domains become `https://...`),
-  shows a live card preview icon, and offers optional **icon** and **accent** pickers with keyboard
-  arrow-key navigation. Icons are inferred from the name (e.g. "Expense Reports" → chart) until you
-  pick one manually.
+  shows a live card preview icon, and offers optional **icon** (50 choices, including AI/agent and
+  software icons) and **accent** pickers with keyboard arrow-key navigation. Icons are inferred from
+  the name (e.g. "Expense Reports" → chart, "Docker Container" → container) until you pick one
+  manually.
 - **Safe addresses** — only `http(s)://` URLs and internal `/paths` are accepted. `javascript:`,
   protocol-relative `//host`, credentials in URLs, spaces and control characters are rejected.
   Internal paths must start with a single `/`.
@@ -114,12 +120,13 @@ must send `Content-Type: application/json` (otherwise `415`).
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/api/health` | `{ status, database, storage, serviceCount, uptimeSeconds, timestamp }` |
-| `GET` | `/api/services` | `{ services: Service[], count }` ordered by creation |
+| `GET` | `/api/services` | `{ services: Service[], count }` ordered by `position` |
 | `GET` | `/api/services/:id` | `{ service }` or `404 NOT_FOUND` |
 | `POST` | `/api/services` | Create from `{ displayName, address, icon?, theme? }` → `201 { service }` |
 | `PUT` | `/api/services/:id` | Replace display name, address, icon, theme → `{ service }` |
 | `PATCH` | `/api/services/:id` | Partially update provided fields → `{ service }` |
 | `DELETE` | `/api/services/:id` | Remove a service → `204 No Content` |
+| `PUT` | `/api/services/order` | Save the full order `{ order: ServiceId[] }` → `{ services, count }`; `422` on invalid input, `409 ORDER_CONFLICT` if the catalog changed |
 
 A `Service` looks like:
 
@@ -130,6 +137,7 @@ A `Service` looks like:
   "address": "/services/it-help-desk",
   "icon": "headset",
   "theme": "azure",
+  "position": 0,
   "createdAt": "2026-01-01T00:00:00.000Z",
   "updatedAt": "2026-01-01T00:00:00.000Z"
 }
@@ -144,8 +152,14 @@ Validation rules:
   `https://intranet.example.com/`) or internal paths starting with a single `/`. Rejects
   `javascript:`, `//protocol-relative`, embedded credentials and malformed values → `422 VALIDATION_ERROR`
   with per-field messages in `fields`.
-- `icon`: optional, one of `headset`, `key`, `pulse`, `ticket`, `book`, `mail`, `cloud`, `chart`,
-  `shield`, `layers` (inferred from the name on create when omitted).
+- `icon`: optional, one of the 50 IDs listed in `src/catalog.js` / `public/js/icons.js` — the
+  original 10 (`headset`, `key`, `pulse`, `ticket`, `book`, `mail`, `cloud`, `chart`, `shield`,
+  `layers`) plus 40 AI/agent and software icons (`bot`, `spark`, `brain`, `chip`, `terminal`,
+  `code`, `git`, `pull-request`, `api`, `webhook`, `database`, `server`, `container`, `cluster`,
+  `pipeline`, `workflow`, `automation`, `scheduler`, `test`, `bug`, `deploy`, `logs`, `search`,
+  `vector`, `prompt`, `model`, `training`, `chat`, `voice`, `vision`, `document`, `rag`, `tool`,
+  `memory`, `guardrail`, `plugin`, `sandbox`, `queue`, `cache`, `web`) — inferred from the name on
+  create when omitted.
 - `theme`: optional, one of `azure`, `amber`, `violet`, `emerald`, `rose` (defaults to `azure`).
 
 Static routes: `/` serves the dashboard, `/services/:slug` serves `service.html` for any slug,
@@ -155,7 +169,7 @@ unknown paths return the branded `404.html` with status `404`.
 
 Services are stored in SQLite via Node's built-in `node:sqlite` driver:
 
-- Table `services (id TEXT PRIMARY KEY, display_name TEXT NOT NULL, address TEXT NOT NULL, icon TEXT NOT NULL, theme TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`
+- Table `services (id TEXT PRIMARY KEY, display_name TEXT NOT NULL COLLATE NOCASE UNIQUE, address TEXT NOT NULL, icon TEXT NOT NULL, theme TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)` with index `idx_services_position (position, created_at, id)`; databases created before ordering existed get `position` added automatically on startup.
 - Table `meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)` with a `seeded` marker so demo data is
   inserted only once, on a brand-new database.
 - Data survives browser refreshes, server restarts and deleting every service.
@@ -164,8 +178,8 @@ Services are stored in SQLite via Node's built-in `node:sqlite` driver:
 ## Testing
 
 ```bash
-npm test          # 15 API / store / static tests
-npm run test:e2e  # 9 end-to-end browser checks + screenshots in tests/shots/
+npm test          # 18 API / store / static tests
+npm run test:e2e  # 10 end-to-end browser checks + screenshots in tests/shots/
 ```
 
 The E2E suite spawns the real server with a temporary SQLite database and drives local Chrome
@@ -173,4 +187,4 @@ The E2E suite spawns the real server with a temporary SQLite database and drives
 bundled fonts, new-tab destinations for all three demos, edit-mode toggling, add/edit/delete flows
 with validation and duplicate errors, icon inference and pickers, link rendering and reload
 persistence, server restart without reseeding, responsive layouts at 1440/1024/768/390, mobile
-dialogs, console errors and failed requests.
+dialogs, drag and keyboard reordering with persistence, console errors and failed requests.

@@ -392,8 +392,8 @@ html.modal-open body {
 
 .appearance-grid {
   display: flex;
-  align-items: flex-start;
-  gap: 18px;
+  flex-direction: column;
+  gap: 12px;
   padding: 13px 14px 14px;
   border-radius: 18px;
   background: #f7f9fd;
@@ -405,10 +405,7 @@ html.modal-open body {
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-}
-
-.picker-group:first-child {
-  flex: 1 1 auto;
+  width: 100%;
 }
 
 .picker-caption {
@@ -422,8 +419,9 @@ html.modal-open body {
 
 .icon-picker {
   display: grid;
-  grid-template-columns: repeat(5, 38px);
+  grid-template-columns: repeat(10, 38px);
   gap: 7px;
+  padding: 2px;
 }
 
 .icon-option {

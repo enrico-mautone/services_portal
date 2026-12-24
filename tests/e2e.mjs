@@ -223,6 +223,17 @@ async function main() {
       assert.equal(fonts.inter, true, 'Inter is bundled and loaded locally');
       assert.equal(fonts.jakarta, true, 'Plus Jakarta Sans is bundled and loaded locally');
 
+      // Cards slide in with a stagger; measure only once they have settled.
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getElementById('service-grid')
+            .getAnimations({ subtree: true })
+            .filter((animation) => animation.effect.getTiming().iterations !== Infinity)
+            .map((animation) => animation.finished.catch(() => {}))
+        )
+      );
+
       const layout = await page.evaluate(() => {
         const cards = Array.from(document.querySelectorAll('#service-grid > .service-card')).map((node) =>
           node.getBoundingClientRect().toJSON()
@@ -334,7 +345,7 @@ async function main() {
       assert.equal(await page.inputValue('#service-name'), 'IT Help Desk');
       assert.equal(await page.inputValue('#service-address'), '/services/it-help-desk');
       assert.equal(await isVisible('#service-delete-button'), true);
-      assert.equal(await page.locator('#icon-picker .icon-option').count(), 10);
+      assert.equal(await page.locator('#icon-picker .icon-option').count(), 50);
       assert.equal(await page.locator('#theme-picker .theme-option').count(), 5);
       assert.equal(await page.getAttribute('#icon-picker .icon-option[data-icon="headset"]', 'aria-checked'), 'true');
       assert.equal(await page.getAttribute('#theme-picker .theme-option[data-theme-option="azure"]', 'aria-checked'), 'true');
@@ -370,6 +381,10 @@ async function main() {
       assert.equal(await page.evaluate(() => document.activeElement.dataset.icon), 'book');
       await page.keyboard.press('ArrowLeft');
       assert.equal(await page.getAttribute('#icon-picker .icon-option[data-icon="ticket"]', 'aria-checked'), 'true');
+      assert.equal(await page.locator('#icon-picker .icon-option[data-icon="bot"]').count(), 1);
+      await page.click('#icon-picker .icon-option[data-icon="bot"]');
+      assert.equal(await page.locator('#service-dialog-icon use').getAttribute('href'), '#icon-bot');
+      await page.click('#icon-picker .icon-option[data-icon="ticket"]');
 
       await page.click('#theme-picker .theme-option[data-theme-option="violet"]');
       assert.equal(await page.getAttribute('#theme-picker .theme-option[data-theme-option="violet"]', 'aria-checked'), 'true');
@@ -521,6 +536,122 @@ async function main() {
     });
 
     /* ------------------------------------------------------------------- */
+    await step('cards can be dragged and moved with the keyboard in edit mode, and the order persists', async () => {
+      const before = await cardTitles();
+      assert.deepEqual(before, [
+        'IT Helpdesk',
+        'Password & Access',
+        'Network & Systems',
+        'Expense Reports',
+        'Team Handbook'
+      ]);
+
+      await page.click('#config-button');
+      await page.waitForSelector('#section-bar[data-mode="edit"]');
+      assert.equal(await page.locator('#service-grid > .service-card .card-drag').count(), 5);
+      assert.equal(await page.locator('#service-grid a.service-card .card-drag').count(), 0);
+
+      const overlaps = await card('IT Helpdesk').evaluate((article) => {
+        const rect = (selector) => article.querySelector(selector).getBoundingClientRect();
+        const grip = rect('.card-drag');
+        const hit = (other) =>
+          grip.left < other.right && grip.right > other.left && grip.top < other.bottom && grip.bottom > other.top;
+        return { trash: hit(rect('.card-delete')), chip: hit(rect('.edit-chip')) };
+      });
+      assert.deepEqual(overlaps, { trash: false, chip: false }, 'reorder grip clears other card buttons on desktop');
+
+      // Escape abandons a drag in progress: nothing moves and edit mode stays on.
+      const cancelGrip = await card('IT Helpdesk').locator('.card-drag').boundingBox();
+      const cancelTarget = await card('Team Handbook').boundingBox();
+      await page.mouse.move(cancelGrip.x + cancelGrip.width / 2, cancelGrip.y + cancelGrip.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(cancelTarget.x + cancelTarget.width * 0.75, cancelTarget.y + cancelTarget.height / 2, {
+        steps: 12
+      });
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('.drag-ghost').count(), 0, 'Escape removes the drag ghost');
+      await page.mouse.up();
+      assert.deepEqual(await cardTitles(), before, 'Escape leaves the order unchanged');
+      assert.equal(await page.getAttribute('#section-bar', 'data-mode'), 'edit');
+
+      // Drag the first card's grip onto the right edge of the last card.
+      const grip = await card('IT Helpdesk').locator('.card-drag').boundingBox();
+      const destination = await card('Team Handbook').boundingBox();
+      assert.ok(grip && destination, 'drag handle and target card are visible');
+      await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(destination.x + destination.width * 0.75, destination.y + destination.height / 2, {
+        steps: 12
+      });
+      await page.waitForFunction(() => document.body.classList.contains('is-reordering-cards'));
+      assert.equal(await page.locator('.drag-ghost').count(), 1, 'drag ghost follows the pointer');
+      const dragSaved = page.waitForResponse(
+        (response) => response.url().endsWith('/api/services/order') && response.request().method() === 'PUT'
+      );
+      await page.mouse.up();
+      assert.equal((await dragSaved).status(), 200);
+
+      const afterDrag = [
+        'Password & Access',
+        'Network & Systems',
+        'Expense Reports',
+        'Team Handbook',
+        'IT Helpdesk'
+      ];
+      await page.waitForFunction(
+        (expected) =>
+          JSON.stringify(
+            Array.from(document.querySelectorAll('#service-grid > .service-card .card-title')).map(
+              (node) => node.textContent
+            )
+          ) === JSON.stringify(expected),
+        afterDrag
+      );
+      assert.deepEqual(await cardTitles(), afterDrag);
+      assert.equal(await page.locator('.drag-ghost').count(), 0, 'ghost removed after drop');
+
+      const apiOrder = await page.evaluate(() => fetch('/api/services').then((res) => res.json()));
+      assert.deepEqual(apiOrder.services.map((service) => service.displayName), afterDrag);
+      assert.deepEqual(apiOrder.services.map((service) => service.position), [0, 1, 2, 3, 4]);
+
+      // Keyboard arrow moves one position and announces the new place.
+      const firstGrip = card('Password & Access').locator('.card-drag');
+      await firstGrip.focus();
+      const keyboardSaved = page.waitForResponse(
+        (response) => response.url().endsWith('/api/services/order') && response.request().method() === 'PUT'
+      );
+      await page.keyboard.press('ArrowRight');
+      assert.equal((await keyboardSaved).status(), 200);
+      await page.waitForFunction(
+        () =>
+          Array.from(document.querySelectorAll('#service-grid > .service-card .card-title'))[0].textContent ===
+          'Network & Systems'
+      );
+      assert.equal(
+        await text(page.locator('#reorder-status')),
+        'Moved Password & Access to position 2 of 5.'
+      );
+      const afterKeyboard = [
+        'Network & Systems',
+        'Password & Access',
+        'Expense Reports',
+        'Team Handbook',
+        'IT Helpdesk'
+      ];
+      assert.deepEqual(await cardTitles(), afterKeyboard);
+
+      // Order survives a full reload.
+      await page.reload({ waitUntil: 'networkidle' });
+      await waitForCards(5);
+      assert.deepEqual(await cardTitles(), afterKeyboard);
+      await page.click('#config-button');
+      await page.waitForSelector('#section-bar[data-mode="edit"]');
+      assert.deepEqual(await cardTitles(), afterKeyboard);
+      await page.click('#config-button');
+      await page.waitForSelector('#section-bar[data-mode="view"]');
+    });
+
+    /* ------------------------------------------------------------------- */
     await step('responsive layouts hold at 1024, 768 and 390 with mobile-safe dialogs', async () => {
       const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
@@ -581,6 +712,15 @@ async function main() {
       // Mobile edit dialog fits the viewport and remains usable.
       await page.click('#config-button');
       await page.waitForSelector('#section-bar[data-mode="edit"]');
+      const overlaps = await card('IT Helpdesk').evaluate((article) => {
+        const rect = (selector) => article.querySelector(selector).getBoundingClientRect();
+        const grip = rect('.card-drag');
+        const trash = rect('.card-delete');
+        const chip = rect('.edit-chip');
+        const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        return { trash: hit(grip, trash), chip: hit(grip, chip) };
+      });
+      assert.deepEqual(overlaps, { trash: false, chip: false }, 'reorder grip clears other card buttons on phones');
       await card('IT Helpdesk').locator('.card-edit-main').click();
       await waitOpen('service-dialog');
       await page.waitForTimeout(450);
